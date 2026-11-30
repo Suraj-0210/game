@@ -296,6 +296,18 @@ export function animateAvatar(av, s) {
 export const CHAR = { ready: false, clone: null, scenes: {} };
 export function registerCharacters(cloneFn, male, female) { CHAR.clone = cloneFn; CHAR.scenes = { 0: male, 1: female }; CHAR.ready = !!(male && female && cloneFn); }
 
+// loads both models once (a no-op if they are missing: avatars then fall back to the procedural body)
+export async function loadCharacters() {
+  if (CHAR.ready) return true;
+  try {
+    const [{ GLTFLoader }, { clone }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')]);
+    const ld = new GLTFLoader();
+    const [m, f] = await Promise.all([ld.loadAsync('/models/char_male.glb'), ld.loadAsync('/models/char_female.glb')]);
+    registerCharacters(clone, m.scene, f.scene);
+  } catch (e) { console.warn('Character models not used:', e); }
+  return CHAR.ready;
+}
+
 const RIG_SCALE = 0.98;
 const FACE = {   // Smile/Open/O/Sad = mouth morph weights; lid = eyelid openness 0..1; bl = brow lift (m); bt = brow tilt (rad); bL/bR = extra lift per brow; gaze = [yaw, pitch]
   neutral: { Smile: 0.12, lid: 0.85 },
@@ -315,7 +327,7 @@ function createRigAvatar(THREE, rawCfg, opts = {}) {
   const own = [];
   const mat = (c, r = 0.7, extra = {}) => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: r, envMapIntensity: 0.6, ...extra }); own.push(m); return m; };
   const skin = SKIN[cfg.skin];
-  const colorOf = { Skin: skin, Top: TOPS[cfg.tc], TopArm: cfg.top === 2 ? skin : TOPS[cfg.tc], Bottom: BOTTOMS[cfg.bc], BotLeg: cfg.bot === 1 ? skin : BOTTOMS[cfg.bc], Shoe: SHOES[cfg.shoe], Belt: 0x2a1c12, Hair: HAIR[cfg.hc] };
+  const colorOf = { Skin: skin, Top: TOPS[cfg.tc], TopArm: cfg.top === 2 ? skin : TOPS[cfg.tc], Bottom: BOTTOMS[cfg.bc], BotLeg: cfg.bot === 1 ? skin : BOTTOMS[cfg.bc], Shoe: SHOES[cfg.shoe], Belt: 0x2a1c12, Hair: HAIR[cfg.hc], Iris: [0x4a2f1c, 0x15110e, 0x3d7a4e, 0x3b6fb0][cfg.face] };   // the 'face style' choice picks the eye colour
   const cache = {};
   const N = {};
   model.traverse((o) => {

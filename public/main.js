@@ -8,7 +8,7 @@ import { buildTown } from './townmesh.js';
 import { HOTEL } from './hotel.js';
 import { makeTextures, signTexture, ludoBoardTexture, lighthouseTexture, chessBoardTexture } from './textures.js';
 import { createHUD } from './hud.js';
-import { createAvatar, animateAvatar, sanitizeAvatar, DEFAULT_AVATAR, MAX_EMOTE } from './avatar.js';
+import { createAvatar, animateAvatar, sanitizeAvatar, DEFAULT_AVATAR, MAX_EMOTE, loadCharacters } from './avatar.js';
 import { createCustomizer } from './customize.js';
 import { weatherAt, describe, MODES, MODE_LABEL } from './weather.js';
 import { makeFoliage } from './foliage.js';
@@ -852,6 +852,7 @@ function frame(now) {
 // ======================= startup =======================
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 async function boot() {
+  await loadCharacters();
   statusEl.textContent = 'Shaping the island...'; await nextFrame();
   const site = findTownSite();
   terrain = new Terrain(STEP, { x: site.x, z: site.z, h: site.h0, ...FLATTEN });
