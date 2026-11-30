@@ -9,9 +9,9 @@ export const VEHICLE_NAMES = { hatch: 'hatchback', sedan: 'sedan', suv: 'SUV', a
 export const TYPE_ID = { hatch: 1, sedan: 2, suv: 3, auto: 4, bus: 5, truck: 6, scooter: 7, ama: 8 };
 export const TYPE_BY_ID = [null, 'hatch', 'sedan', 'suv', 'auto', 'bus', 'truck', 'scooter', 'ama'];
 const PAINT_OF = { auto: [0x2e8b57, 0xf0c020, 0x2e8b57, 0xe6b800], bus: [0xc23b22, 0x1d5fa8], ama: [0x1d4fa0, 0x1b56b0], truck: [0xcf5a1a, 0x2a5da8, 0x4f6b3a, 0x8c2f2f] };
-const TRAFFIC_MIX = [['hatch', 0.2], ['sedan', 0.13], ['suv', 0.08], ['auto', 0.13], ['bus', 0.03], ['ama', 0.05], ['truck', 0.08], ['scooter', 0.32]];
+const TRAFFIC_MIX = [['hatch', 0.16], ['sedan', 0.11], ['suv', 0.07], ['auto', 0.12], ['bus', 0.05], ['ama', 0.14], ['truck', 0.06], ['scooter', 0.29]];
 const PARKED_MIX = [['hatch', 0.38], ['sedan', 0.26], ['suv', 0.16], ['auto', 0.14], ['truck', 0.06]];
-const CAPACITY = { hatch: 50, sedan: 40, suv: 28, auto: 36, bus: 10, ama: 10, truck: 18, scooter: 40 };
+const CAPACITY = { hatch: 50, sedan: 40, suv: 28, auto: 36, bus: 16, ama: 28, truck: 18, scooter: 40 };
 const CELL = 240;
 
 function mulberry(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
