@@ -7,7 +7,7 @@ export const TOPS = [0x7b3fe4, 0x22252b, 0xb8bcc4, 0xd62f3a, 0xf4c20d, 0x1d6fd8,
 export const BOTTOMS = [0x23262c, 0x3b3f47, 0x1f2f55, 0xa89a78, 0x3d5f94, 0xe8e8e8, 0x55603a, 0x6b4a32];
 export const SHOES = [0xf2f2f2, 0x222222, 0xd62f3a, 0x1d6fd8, 0x7b3fe4, 0xf4c20d];
 export const HAIR_NAMES = ['Crop', 'Quiff', 'Curly', 'Long', 'Ponytail', 'Bun'];
-export const TOP_NAMES = ['Hoodie', 'Jacket', 'Tee'];
+export const TOP_NAMES = ['Hoodie', 'Jacket', 'Tee', 'Kurta'];
 export const ACC = [
   { id: 'sun', name: 'Sunglasses', icon: '🕶️' }, { id: 'cap', name: 'Cap', icon: '🧢' }, { id: 'phones', name: 'Headphones', icon: '🎧' },
   { id: 'pack', name: 'Backpack', icon: '🎒' }, { id: 'crown', name: 'Crown', icon: '👑' },
@@ -16,6 +16,7 @@ export const PRESETS = [
   { name: 'Purple hoodie', top: 0, tc: 0, bot: 0, bc: 0, shoe: 0 }, { name: 'Black jacket', top: 1, tc: 1, bot: 0, bc: 1, shoe: 4 },
   { name: 'Grey hoodie', top: 0, tc: 2, bot: 0, bc: 2, shoe: 0 }, { name: 'Red jacket', top: 1, tc: 3, bot: 0, bc: 0, shoe: 0 },
   { name: 'Yellow jacket', top: 1, tc: 4, bot: 0, bc: 0, shoe: 1 },
+  { name: 'Blue kurta', top: 3, tc: 5, bot: 0, bc: 5, shoe: 1 }, { name: 'Saffron kurta', top: 3, tc: 9, bot: 0, bc: 5, shoe: 1 },
 ];
 export const EMOTE_DEFS = [
   { id: 1, name: 'Wave', icon: '👋' }, { id: 2, name: 'Dance', icon: '💃' }, { id: 3, name: 'Sit', icon: '🪑' },
@@ -31,13 +32,13 @@ export function sanitizeAvatar(a) {
   const acc = Array.isArray(a.acc) ? a.acc : [];
   return {
     g: ci(a.g, 0, 1, 0), skin: ci(a.skin, 0, SKIN.length - 1, 1), hs: ci(a.hs, 0, HAIR_NAMES.length - 1, 1), hc: ci(a.hc, 0, HAIR.length - 1, 0),
-    face: ci(a.face, 0, 3, 0), top: ci(a.top, 0, 2, 0), tc: ci(a.tc, 0, TOPS.length - 1, 0), bot: ci(a.bot, 0, 1, 0),
+    face: ci(a.face, 0, 3, 0), top: ci(a.top, 0, 3, 0), tc: ci(a.tc, 0, TOPS.length - 1, 0), bot: ci(a.bot, 0, 1, 0),
     bc: ci(a.bc, 0, BOTTOMS.length - 1, 0), shoe: ci(a.shoe, 0, SHOES.length - 1, 0), acc: [0, 1, 2, 3, 4].map((i) => (acc[i] ? 1 : 0)),
   };
 }
 export const randomAvatar = () => sanitizeAvatar({
   g: Math.random() < 0.5 ? 0 : 1, skin: Math.floor(Math.random() * SKIN.length), hs: Math.floor(Math.random() * 6), hc: Math.floor(Math.random() * HAIR.length),
-  face: Math.floor(Math.random() * 4), top: Math.floor(Math.random() * 3), tc: Math.floor(Math.random() * TOPS.length), bot: Math.random() < 0.25 ? 1 : 0,
+  face: Math.floor(Math.random() * 4), top: Math.floor(Math.random() * 4), tc: Math.floor(Math.random() * TOPS.length), bot: Math.random() < 0.25 ? 1 : 0,
   bc: Math.floor(Math.random() * BOTTOMS.length), shoe: Math.floor(Math.random() * SHOES.length), acc: [Math.random() < 0.2, Math.random() < 0.2, Math.random() < 0.2, Math.random() < 0.2, Math.random() < 0.05],
 });
 
@@ -355,7 +356,15 @@ function createRigAvatar(THREE, rawCfg, opts = {}) {
   const torsoG = anchor(N.Spine, 0, 0.95 * S, 0); torsoG.scale.setScalar(S);
   addGear(THREE, cfg, headG, torsoG, M, mat, add);
   if (cfg.top === 0) add(torsoG, new THREE.SphereGeometry(0.125, 14, 10), M.topDark, 0, 0.55, 0.075, [1.15, 0.75, 0.8]);
-  else if (cfg.top === 1) add(torsoG, new THREE.CylinderGeometry(0.085, 0.1, 0.06, 14, 1, true), M.topDark, 0, 0.56, 0, [1, 1, 0.9]);
+  else if (cfg.top === 3) {   // kurta: mandarin collar, flared hem to mid-thigh (kept short so the legs swing clear of it), darker trim
+    const hipG = anchor(N.Hips, 0, 0.95 * S, 0); hipG.scale.set(S, S, 0.78 * S);
+    const prof = [[0.205, 0.07], [0.215, -0.04], [0.245, -0.17], [0.275, -0.27]].map(([r, y]) => new THREE.Vector2(r, y));
+    const hemM = mat(TOPS[cfg.tc], 0.85, { side: THREE.DoubleSide }), trimM = mat(shade(TOPS[cfg.tc], 0.6), 0.85, { side: THREE.DoubleSide });
+    add(hipG, new THREE.LatheGeometry(prof, 28), hemM);
+    add(hipG, new THREE.LatheGeometry([new THREE.Vector2(0.275, -0.245), new THREE.Vector2(0.276, -0.285)], 28), trimM);
+    add(torsoG, new THREE.CylinderGeometry(0.07, 0.085, 0.05, 14, 1, true), M.topDark, 0, 0.55, -0.005, [1, 1, 0.9]);
+    add(torsoG, new THREE.BoxGeometry(0.03, 0.4, 0.01), M.topDark, 0, 0.3, -0.118);
+  } else if (cfg.top === 1) add(torsoG, new THREE.CylinderGeometry(0.085, 0.1, 0.06, 14, 1, true), M.topDark, 0, 0.56, 0, [1, 1, 0.9]);
   root.scale.setScalar(RIG_SCALE);
 
   const mouths = [];

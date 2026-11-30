@@ -41,7 +41,7 @@ function sanitizeAvatar(a) {
   const acc = Array.isArray(a.acc) ? a.acc : [];
   return {
     g: ci(a.g, 0, 1, 0), skin: ci(a.skin, 0, 5, 1), hs: ci(a.hs, 0, 5, 1), hc: ci(a.hc, 0, 7, 0), face: ci(a.face, 0, 3, 0),
-    top: ci(a.top, 0, 2, 0), tc: ci(a.tc, 0, 11, 0), bot: ci(a.bot, 0, 1, 0), bc: ci(a.bc, 0, 7, 0), shoe: ci(a.shoe, 0, 5, 0),
+    top: ci(a.top, 0, 3, 0), tc: ci(a.tc, 0, 11, 0), bot: ci(a.bot, 0, 1, 0), bc: ci(a.bc, 0, 7, 0), shoe: ci(a.shoe, 0, 5, 0),
     acc: [0, 1, 2, 3, 4].map((i) => (acc[i] ? 1 : 0)),
   };
 }
