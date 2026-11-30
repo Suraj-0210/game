@@ -22,7 +22,7 @@ import { createVegetation } from './vegetation.js';
 import { createClouds, createRain } from './atmosphere.js';
 import { createAudio } from './audio.js';
 import { createVoice } from './voice.js';
-import { createKit } from './bbsr_vehicles_kit.js';
+import { createKit, registerGlbModel } from './bbsr_vehicles_kit.js';
 import { createVehicles, TYPE_ID, VEHICLE_NAMES } from './bbsr_vehicles.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1122,6 +1122,11 @@ async function boot() {
   plan.boxes.forEach(addBoxCollider);
   plan.circles.forEach((c) => addCollider(c.x, c.z, c.r, c.y0, c.y1));
   buildNpcs();
+  try {                                                  // vehicles modelled in Blender replace the code-built ones; if the file is missing the code-built model is used
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const gltf = await new GLTFLoader().loadAsync('/models/ama_bus.glb');
+    registerGlbModel(THREE, mergeGeometries, 'ama', { L: 12.0, W: 2.55, wb: 5.9, r: 0.5, name: 'Ama Bus', accel: 2.8, vmax: 20, camDist: 14.5 }, gltf.scene);
+  } catch (e) { console.warn('Ama Bus .glb not used:', e); }
   buildVehicles(); initCoords();
   interactables = plan.interactables;
   glow = createLightGlow(THREE, CITY ? parts.flatMap((pt) => collectLights(pt.plan)) : collectLights(plan), { lite: LITE }); scene.add(glow.group);

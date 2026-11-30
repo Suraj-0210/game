@@ -4,6 +4,34 @@
 //   body (painted, takes a per-instance colour) · glass · detail (tyres, rims, grille, trim: vertex colours) · head (headlamps) · tail (tail lamps)
 export const PAINTS = [0xf2f2f0, 0xc9ccd1, 0x1c1d20, 0xb3202a, 0x1f4f9c, 0x6d7076, 0x7a1f2b, 0xe3b21f, 0x2c6e49, 0xd9702a, 0x8aa4c4, 0x4a3b2e];
 
+// ---- vehicles modelled in Blender (public/models/*.glb) ----
+// A .glb is turned into the same parts the code-built vehicles have, so fleets, paint, lights and spinning wheels all keep working.
+// Blender's parts are named part_<Material> (body, glass, ...) and wheel_FL / FR / RL / RR (origin at the hub).
+export const EXTERNAL = {};
+export function registerGlbModel(THREE, mergeGeometries, key, spec, root) {
+  root.updateMatrixWorld(true);
+  const parts = {}, wheelMeshes = { FL: [], FR: [], RL: [], RR: [] }, wheelNode = {};
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const wm = /^wheel_(FL|FR|RL|RR)/.exec(o.name);
+    if (wm) { wheelMeshes[wm[1]].push(o); wheelNode[wm[1]] = o.parent && o.parent !== root && /^wheel_/.test(o.parent.name) ? o.parent : o; }   // several materials = a group holding one mesh per material
+    else parts[o.name.replace(/^part_/, '')] = o;
+  });
+  const strip = (g) => { for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n); return g.index ? g.toNonIndexed() : g; };
+  const tint = (g, color) => { const c = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < c.length; i += 3) { c[i] = color.r; c[i + 1] = color.g; c[i + 2] = color.b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; };
+  const clean = (m, color) => { const g = strip(m.geometry.clone().applyMatrix4(m.matrixWorld)); return color ? tint(g, color) : g; };   // world-space copy
+  const plain = (name) => (parts[name] ? clean(parts[name]) : null);
+  const AMBER = new THREE.Color(1.0, 0.55, 0.05);
+  const detailParts = Object.keys(parts).filter((n) => !['AmaBlue', 'Glass', 'Headlight', 'Taillight'].includes(n)).map((n) => clean(parts[n], n === 'LED' ? AMBER : parts[n].material.color));
+  // one wheel (tyre, rim, hub keep their own colours); the game spins it around its hub
+  const wg = wheelMeshes.FL.map((m) => tint(strip(m.geometry.clone()), m.material.color));
+  const wheels = ['FL', 'FR', 'RL', 'RR'].map((k) => { const n = wheelNode[k]; return { x: n.position.x, y: n.position.y, z: n.position.z, r: spec.r, w: 0.32, front: n.position.z < 0, side: n.position.x < 0 ? -1 : 1 }; });
+  EXTERNAL[key] = {
+    key, spec, body: plain('AmaBlue'), glass: plain('Glass'), detail: mergeGeometries(detailParts), head: plain('Headlight'), tail: plain('Taillight'),
+    wheels, wheelGeo: mergeGeometries(wg), L: spec.L, W: spec.W, H: 3.9, wb: spec.wb,
+  };
+}
+
 export function createKit(THREE, mergeGeometries) {
   const { Shape, ExtrudeGeometry, ShapeGeometry, BoxGeometry, CylinderGeometry, BufferGeometry, Float32BufferAttribute, Color } = THREE;
   const col = new Color();
@@ -324,7 +352,7 @@ export function createKit(THREE, mergeGeometries) {
   const BUILDERS = { hatch: () => buildCar('hatch'), sedan: () => buildCar('sedan'), suv: () => buildCar('suv'), auto: buildAuto, bus: buildBus, ama: buildAma, truck: buildTruck, scooter: buildScooter };
   const TYPE_KEYS = Object.keys(BUILDERS);
   const models = {};
-  const model = (k) => models[k] || (models[k] = BUILDERS[k]());
+  const model = (k) => models[k] || (models[k] = EXTERNAL[k] || BUILDERS[k]());
 
   // ---- materials (shared) ----
   const mats = {
