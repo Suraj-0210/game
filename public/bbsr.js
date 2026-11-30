@@ -14,7 +14,7 @@ import { LAYOUT, OLD_TOWN_ONLY, BOUNDS, inBounds, areaAt, distToArea, offsetPlan
 import { makeCityTextures } from './bbsr_tex.js';
 import { makeTextures } from './textures.js';
 import { createHUD } from './hud.js';
-import { createAvatar, animateAvatar, sanitizeAvatar, DEFAULT_AVATAR, MAX_EMOTE } from './avatar.js';
+import { createAvatar, animateAvatar, sanitizeAvatar, DEFAULT_AVATAR, MAX_EMOTE, registerCharacters } from './avatar.js';
 import { createCustomizer } from './customize.js';
 import { weatherAt, describe, MODES, MODE_LABEL } from './weather.js';
 import { makeFoliage } from './foliage.js';
@@ -1121,6 +1121,12 @@ async function boot() {
   }
   plan.boxes.forEach(addBoxCollider);
   plan.circles.forEach((c) => addCollider(c.x, c.z, c.r, c.y0, c.y1));
+  try { // rigged male/female characters (Blender); without them the old procedural avatar is used
+    const [{ GLTFLoader: GL }, { clone }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')]);
+    const ld = new GL();
+    const [cm, cf] = await Promise.all([ld.loadAsync('/models/char_male.glb'), ld.loadAsync('/models/char_female.glb')]);
+    registerCharacters(clone, cm.scene, cf.scene);
+  } catch (e) { console.warn('Character models not used:', e); }
   buildNpcs();
   try {                                                  // vehicles modelled in Blender replace the code-built ones; if the file is missing the code-built model is used
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -1139,6 +1145,6 @@ async function boot() {
   statusEl.textContent = 'Connecting to server...'; await nextFrame();
   connect();
 }
-window.__vw = { get tiles() { return cityTiles; }, get veh() { return veh; }, enterCar, leaveCar, driving, scene, camera, renderer, player, keys, hud, voice, setDoorOpen, doorOpen, get indoors() { return indoors; }, npcs, wx, setWeather: (m) => { weatherMode = m; wxInit = false; }, setWind: (v) => { windOverride = v; }, get vegetation() { return vegetation; }, get plan() { return plan; }, ground, blocked, setEmote, interact, get nearest() { return nearest; }, get missions() { return missions; }, ZONE, CITY, parts, areaAt, openTravel, travelTo, get travelOpen() { return travelOpen; }, get ts() { return ts; }, get hour() { return curHour; }, setTime: (h) => { todOverride = h; }, showLines, checkSpots, get glow() { return glow; }, get beacon() { return beacon; }, toggleJournal };
+window.__vw = { makeAvatar, animateAvatar, get tiles() { return cityTiles; }, get veh() { return veh; }, enterCar, leaveCar, driving, scene, camera, renderer, player, keys, hud, voice, setDoorOpen, doorOpen, get indoors() { return indoors; }, npcs, wx, setWeather: (m) => { weatherMode = m; wxInit = false; }, setWind: (v) => { windOverride = v; }, get vegetation() { return vegetation; }, get plan() { return plan; }, ground, blocked, setEmote, interact, get nearest() { return nearest; }, get missions() { return missions; }, ZONE, CITY, parts, areaAt, openTravel, travelTo, get travelOpen() { return travelOpen; }, get ts() { return ts; }, get hour() { return curHour; }, setTime: (h) => { todOverride = h; }, showLines, checkSpots, get glow() { return glow; }, get beacon() { return beacon; }, toggleJournal };
 requestAnimationFrame(frame);
 boot().catch((e) => { statusEl.textContent = 'Error: ' + e.message; console.error(e); });

@@ -100,9 +100,66 @@ export function makeFaceCanvas(cfg, expr = 'neutral') {
 }
 const EXPR = ['neutral', 'happy', 'happy', 'neutral', 'happy', 'cheer', 'happy', 'laugh', 'think', 'sleep'];
 
+// hair + accessories, built in the old head's units (a sphere of radius 0.17) so they work on any head they are scaled onto
+function addGear(THREE, cfg, head, torso, M, mat, add) {
+  // hair
+  const hairCap = (r, theta, y, z) => add(head, new THREE.SphereGeometry(r, 24, 16, 0, Math.PI * 2, 0, theta), M.hair, 0, y, z, [1, 1.06, 1.02]);
+  const hs = cfg.hs;
+  hairCap(0.179, hs === 3 ? 1.85 : 1.55, 0.012, 0.028);   // back + top
+  hairCap(0.174, 0.98, 0.014, -0.002);                    // fringe line
+  if (hs === 1) { add(head, new THREE.SphereGeometry(0.1, 14, 10), M.hair, 0.025, 0.185, -0.07, [1.1, 0.62, 1.05]); }
+  if (hs === 2) {
+    for (let i = 0; i < 22; i++) { // fibonacci spray of curls over the crown
+      const y = 1 - (i / 21) * 0.95, rr = Math.sqrt(1 - y * y), a = i * 2.39996;
+      const px = Math.cos(a) * rr, pz = Math.sin(a) * rr; if (pz < -0.55 && y < 0.55) continue;
+      add(head, new THREE.SphereGeometry(0.06, 8, 7), M.hair, px * 0.17, y * 0.17 + 0.012, pz * 0.17 + 0.012);
+    }
+  }
+  if (hs === 3) {
+    add(head, new THREE.SphereGeometry(0.19, 16, 12), M.hair, 0, -0.16, 0.095, [0.95, 1.55, 0.55]);
+    for (const s of [-1, 1]) add(head, new THREE.CapsuleGeometry(0.035, 0.2, 4, 8), M.hair, s * 0.155, -0.1, -0.02);
+  }
+  if (hs === 4) {
+    add(head, new THREE.CapsuleGeometry(0.04, 0.24, 4, 8), M.hair, 0, 0.0, 0.215).rotation.x = -0.5;
+    add(head, new THREE.TorusGeometry(0.045, 0.012, 6, 14), M.dark, 0, 0.075, 0.18).rotation.x = 1.0;
+  }
+  if (hs === 5) add(head, new THREE.SphereGeometry(0.075, 12, 10), M.hair, 0, 0.205, 0.07);
+
+  // accessories
+  const acc = cfg.acc;
+  if (acc[0]) { // sunglasses
+    const glass = mat(0x0b0b10, 0.12, { metalness: 0.5 });
+    for (const s of [-1, 1]) add(head, new THREE.BoxGeometry(0.07, 0.046, 0.012), glass, s * 0.056, -0.006, -0.172);
+    add(head, new THREE.BoxGeometry(0.03, 0.01, 0.012), glass, 0, 0.004, -0.17);
+    for (const s of [-1, 1]) add(head, new THREE.BoxGeometry(0.01, 0.01, 0.12), glass, s * 0.098, 0.004, -0.11);
+  }
+  if (acc[1]) { // cap
+    const capM = mat(0x8b6b4a, 0.8);
+    add(head, new THREE.SphereGeometry(0.186, 24, 12, 0, Math.PI * 2, 0, 1.34), capM, 0, 0.018, 0.006, [1, 1.0, 1.03]);
+    add(head, new THREE.SphereGeometry(0.12, 16, 8), capM, 0, 0.065, -0.17, [1, 0.12, 0.95]);
+  }
+  if (acc[2]) { // headphones
+    const hp = mat(0xe9e9f0, 0.4);
+    add(head, new THREE.TorusGeometry(0.19, 0.013, 8, 28, Math.PI), hp, 0, 0.0, 0.0);
+    for (const s of [-1, 1]) { const c = add(head, new THREE.CylinderGeometry(0.062, 0.062, 0.04, 18), hp, s * 0.19, -0.005, 0.0); c.rotation.z = Math.PI / 2; }
+  }
+  if (acc[4]) { // crown
+    const gold = mat(0xf2b81c, 0.3, { metalness: 0.85, emissive: 0x3a2400 });
+    add(head, new THREE.CylinderGeometry(0.115, 0.125, 0.05, 16, 1, true), gold, 0, 0.2 + (acc[1] ? 0.05 : 0), 0);
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; add(head, new THREE.ConeGeometry(0.024, 0.075, 6), gold, Math.cos(a) * 0.12, 0.255 + (acc[1] ? 0.05 : 0), Math.sin(a) * 0.12); }
+  }
+  if (acc[3]) { // backpack
+    const pk = mat(0x2d3436, 0.8);
+    add(torso, new THREE.BoxGeometry(0.27, 0.35, 0.13), pk, 0, 0.3, 0.17);
+    add(torso, new THREE.BoxGeometry(0.2, 0.12, 0.05), mat(0x3d4648, 0.8), 0, 0.2, 0.245);
+    for (const s of [-1, 1]) add(torso, new THREE.BoxGeometry(0.035, 0.38, 0.03), pk, s * 0.1, 0.34, -0.065);
+  }
+}
+
 // ---------- the avatar ----------
 const HIP = 0.948, SCALE = 0.92;
 export function createAvatar(THREE, rawCfg, opts = {}) {
+  if (CHAR.ready) return createRigAvatar(THREE, rawCfg, opts);
   const cfg = sanitizeAvatar(rawCfg), shadows = !!opts.shadows, fem = cfg.g === 1;
   const mat = (c, r = 0.7, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, envMapIntensity: 0.6, ...extra });
   const M = {
@@ -165,58 +222,7 @@ export function createAvatar(THREE, rawCfg, opts = {}) {
   add(head, new THREE.SphereGeometry(0.17, 32, 24), faceMat, 0, 0, 0, [1, 1.06, 1.02]);
   for (const s of [-1, 1]) add(head, new THREE.SphereGeometry(0.035, 10, 8), M.skin, s * 0.178, -0.01, 0.012, [0.5, 1, 0.8]);
 
-  // hair
-  const hairCap = (r, theta, y, z) => add(head, new THREE.SphereGeometry(r, 24, 16, 0, Math.PI * 2, 0, theta), M.hair, 0, y, z, [1, 1.06, 1.02]);
-  const hs = cfg.hs;
-  hairCap(0.179, hs === 3 ? 1.85 : 1.55, 0.012, 0.028);   // back + top
-  hairCap(0.174, 0.98, 0.014, -0.002);                    // fringe line
-  if (hs === 1) { add(head, new THREE.SphereGeometry(0.1, 14, 10), M.hair, 0.025, 0.185, -0.07, [1.1, 0.62, 1.05]); }
-  if (hs === 2) {
-    for (let i = 0; i < 22; i++) { // fibonacci spray of curls over the crown
-      const y = 1 - (i / 21) * 0.95, rr = Math.sqrt(1 - y * y), a = i * 2.39996;
-      const px = Math.cos(a) * rr, pz = Math.sin(a) * rr; if (pz < -0.55 && y < 0.55) continue;
-      add(head, new THREE.SphereGeometry(0.06, 8, 7), M.hair, px * 0.17, y * 0.17 + 0.012, pz * 0.17 + 0.012);
-    }
-  }
-  if (hs === 3) {
-    add(head, new THREE.SphereGeometry(0.19, 16, 12), M.hair, 0, -0.16, 0.095, [0.95, 1.55, 0.55]);
-    for (const s of [-1, 1]) add(head, new THREE.CapsuleGeometry(0.035, 0.2, 4, 8), M.hair, s * 0.155, -0.1, -0.02);
-  }
-  if (hs === 4) {
-    add(head, new THREE.CapsuleGeometry(0.04, 0.24, 4, 8), M.hair, 0, 0.0, 0.215).rotation.x = -0.5;
-    add(head, new THREE.TorusGeometry(0.045, 0.012, 6, 14), M.dark, 0, 0.075, 0.18).rotation.x = 1.0;
-  }
-  if (hs === 5) add(head, new THREE.SphereGeometry(0.075, 12, 10), M.hair, 0, 0.205, 0.07);
-
-  // accessories
-  const acc = cfg.acc;
-  if (acc[0]) { // sunglasses
-    const glass = mat(0x0b0b10, 0.12, { metalness: 0.5 });
-    for (const s of [-1, 1]) add(head, new THREE.BoxGeometry(0.07, 0.046, 0.012), glass, s * 0.056, -0.006, -0.172);
-    add(head, new THREE.BoxGeometry(0.03, 0.01, 0.012), glass, 0, 0.004, -0.17);
-    for (const s of [-1, 1]) add(head, new THREE.BoxGeometry(0.01, 0.01, 0.12), glass, s * 0.098, 0.004, -0.11);
-  }
-  if (acc[1]) { // cap
-    const capM = mat(0x8b6b4a, 0.8);
-    add(head, new THREE.SphereGeometry(0.186, 24, 12, 0, Math.PI * 2, 0, 1.34), capM, 0, 0.018, 0.006, [1, 1.0, 1.03]);
-    add(head, new THREE.SphereGeometry(0.12, 16, 8), capM, 0, 0.065, -0.17, [1, 0.12, 0.95]);
-  }
-  if (acc[2]) { // headphones
-    const hp = mat(0xe9e9f0, 0.4);
-    add(head, new THREE.TorusGeometry(0.19, 0.013, 8, 28, Math.PI), hp, 0, 0.0, 0.0);
-    for (const s of [-1, 1]) { const c = add(head, new THREE.CylinderGeometry(0.062, 0.062, 0.04, 18), hp, s * 0.19, -0.005, 0.0); c.rotation.z = Math.PI / 2; }
-  }
-  if (acc[4]) { // crown
-    const gold = mat(0xf2b81c, 0.3, { metalness: 0.85, emissive: 0x3a2400 });
-    add(head, new THREE.CylinderGeometry(0.115, 0.125, 0.05, 16, 1, true), gold, 0, 0.2 + (acc[1] ? 0.05 : 0), 0);
-    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; add(head, new THREE.ConeGeometry(0.024, 0.075, 6), gold, Math.cos(a) * 0.12, 0.255 + (acc[1] ? 0.05 : 0), Math.sin(a) * 0.12); }
-  }
-  if (acc[3]) { // backpack
-    const pk = mat(0x2d3436, 0.8);
-    add(torso, new THREE.BoxGeometry(0.27, 0.35, 0.13), pk, 0, 0.3, 0.17);
-    add(torso, new THREE.BoxGeometry(0.2, 0.12, 0.05), mat(0x3d4648, 0.8), 0, 0.2, 0.245);
-    for (const s of [-1, 1]) add(torso, new THREE.BoxGeometry(0.035, 0.38, 0.03), pk, s * 0.1, 0.34, -0.065);
-  }
+  addGear(THREE, cfg, head, torso, M, mat, add);
 
   setExpression('neutral');
   const av = {
@@ -280,4 +286,108 @@ export function animateAvatar(av, s) {
   J.torso.scale.y = 1 + Math.sin(t * 2.2) * 0.012;
   const ex = swim ? 'neutral' : EXPR[emote] || 'neutral';
   if (ex !== av.expr) { av.expr = ex; av.setExpression(ex); }
+  if (av.sync) av.sync(t, dt, emote);
+}
+
+// ---------- rigged characters ----------
+// Two skinned models built in Blender (public/models/char_male.glb, char_female.glb): bones Hips/Spine/Neck/Head, UpperArm/LowerArm/Hand, UpperLeg/LowerLeg/Foot,
+// face nodes (eyes, lids, brows) and a mouth with morph targets (Smile, Open, O, Sad). The walk cycle and emotes below keep working on plain
+// {rotation} proxies (same numbers as the old jointed avatar); sync() turns them into bone rotations, and drives blinking and expressions.
+export const CHAR = { ready: false, clone: null, scenes: {} };
+export function registerCharacters(cloneFn, male, female) { CHAR.clone = cloneFn; CHAR.scenes = { 0: male, 1: female }; CHAR.ready = !!(male && female && cloneFn); }
+
+const RIG_SCALE = 0.98;
+const FACE = {   // Smile/Open/O/Sad = mouth morph weights; lid = eyelid openness 0..1; bl = brow lift (m); bt = brow tilt (rad); bL/bR = extra lift per brow; gaze = [yaw, pitch]
+  neutral: { Smile: 0.12, lid: 0.85 },
+  happy: { Smile: 0.9, lid: 0.8, bl: 0.003 },
+  cheer: { Smile: 0.7, Open: 0.45, lid: 1, bl: 0.006 },
+  laugh: { Smile: 0.6, Open: 0.7, lid: 0.3, bl: 0.003, bt: 0.1 },
+  think: { O: 0.18, Sad: 0.25, lid: 0.9, bR: 0.007, bL: -0.002, gaze: [-0.35, 0.3] },
+  sleep: { O: 0.08, lid: 0, bl: -0.001 },
+};
+const FKEYS = ['Smile', 'Open', 'O', 'Sad', 'lid', 'bl', 'bt', 'bL', 'bR', 'gx', 'gy'];
+const faceTarget = (f) => ({ Smile: f.Smile || 0, Open: f.Open || 0, O: f.O || 0, Sad: f.Sad || 0, lid: f.lid ?? 0.85, bl: f.bl || 0, bt: f.bt || 0, bL: f.bL || 0, bR: f.bR || 0, gx: f.gaze ? f.gaze[0] : 0, gy: f.gaze ? f.gaze[1] : 0 });
+
+function createRigAvatar(THREE, rawCfg, opts = {}) {
+  const cfg = sanitizeAvatar(rawCfg), shadows = !!opts.shadows, fem = cfg.g === 1, S = fem ? 0.95 : 1;
+  const model = CHAR.clone(CHAR.scenes[cfg.g]);
+  const root = new THREE.Group(); root.add(model);
+  const own = [];
+  const mat = (c, r = 0.7, extra = {}) => { const m = new THREE.MeshStandardMaterial({ color: c, roughness: r, envMapIntensity: 0.6, ...extra }); own.push(m); return m; };
+  const skin = SKIN[cfg.skin];
+  const colorOf = { Skin: skin, Top: TOPS[cfg.tc], TopArm: cfg.top === 2 ? skin : TOPS[cfg.tc], Bottom: BOTTOMS[cfg.bc], BotLeg: cfg.bot === 1 ? skin : BOTTOMS[cfg.bc], Shoe: SHOES[cfg.shoe], Belt: 0x2a1c12, Hair: HAIR[cfg.hc] };
+  const cache = {};
+  const N = {};
+  model.traverse((o) => {
+    N[o.name.replace(/_[MF]$/, '')] = o;
+    if (!o.isMesh) return;
+    o.castShadow = shadows; o.frustumCulled = false;
+    const key = o.material.name;
+    if (!cache[key]) { const c = o.material.clone(); if (colorOf[key] !== undefined) c.color.set(colorOf[key]); c.envMapIntensity = 0.6; cache[key] = c; own.push(c); }
+    o.material = cache[key];
+  });
+  // rest pose (the model is unscaled and unrotated here), so every pose is "rest, then rotate about the model's own axes"
+  root.updateMatrixWorld(true);
+  model.traverse((o) => { o.__rw = o.getWorldQuaternion(new THREE.Quaternion()); o.__rl = o.quaternion.clone(); o.__rp = o.position.clone(); });
+  const V = new THREE.Vector3(), E = new THREE.Euler(), Qm = new THREE.Quaternion(), Qi = new THREE.Quaternion(), Qd = new THREE.Quaternion();
+  const setRot = (n, x, y, z) => { if (!n) return; E.set(x, y, z, 'XYZ'); Qm.setFromEuler(E); Qi.copy(n.__rw).invert(); Qd.copy(Qi).multiply(Qm).multiply(n.__rw); n.quaternion.copy(n.__rl).multiply(Qd); };
+  const setOff = (n, x, y, z) => { if (!n) return; Qi.copy(n.parent.__rw).invert(); n.position.copy(n.__rp).add(V.set(x, y, z).applyQuaternion(Qi)); };
+  const anchor = (bone, wx, wy, wz) => {   // a group that follows `bone` but keeps the model's own axes, positioned at a model-space point
+    const g = new THREE.Group(); g.quaternion.copy(bone.__rw).invert();
+    g.position.set(wx, wy, wz).sub(bone.getWorldPosition(new THREE.Vector3())).applyQuaternion(g.quaternion);
+    bone.add(g); return g;
+  };
+  const add = (parent, geo, m, x = 0, y = 0, z = 0, s = null) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (s) o.scale.set(s[0], s[1], s[2]); o.castShadow = shadows; parent.add(o); return o; };
+  const M = { hair: mat(HAIR[cfg.hc], 0.55), dark: mat(0x15151a, 0.5), white: mat(0xf4f4f4, 0.7), topDark: mat(shade(TOPS[cfg.tc], 0.72), 0.85) };
+  const headG = anchor(N.Head, 0, 1.67 * S, -0.01 * S); headG.scale.set(0.49 * S, 0.638 * S, 0.577 * S);
+  const torsoG = anchor(N.Spine, 0, 0.95 * S, 0); torsoG.scale.setScalar(S);
+  addGear(THREE, cfg, headG, torsoG, M, mat, add);
+  if (cfg.top === 0) add(torsoG, new THREE.SphereGeometry(0.125, 14, 10), M.topDark, 0, 0.55, 0.075, [1.15, 0.75, 0.8]);
+  else if (cfg.top === 1) add(torsoG, new THREE.CylinderGeometry(0.085, 0.1, 0.06, 14, 1, true), M.topDark, 0, 0.56, 0, [1, 1, 0.9]);
+  root.scale.setScalar(RIG_SCALE);
+
+  const mouths = [];
+  if (N.mouth) N.mouth.traverse((o) => { if (o.isMesh && o.morphTargetInfluences) mouths.push(o); });
+  const mIdx = (o, k) => (o.morphTargetDictionary ? o.morphTargetDictionary[k] : undefined);
+
+  // proxies the animation code writes to (same fields as the old jointed avatar)
+  const R = (x = 0, y = 0, z = 0) => ({ rotation: { x, y, z } });
+  const J = { body: { position: { y: HIP }, rotation: { x: 0, y: 0, z: 0 } }, torso: { scale: { y: 1 } }, head: R(), shL: R(0, 0, -0.08), elL: R(0.12), shR: R(0, 0, 0.08), elR: R(0.12), hipL: R(), knL: R(), hipR: R(), knR: R() };
+  const cur = faceTarget(FACE.neutral);
+  let tgt = faceTarget(FACE.neutral), blinkIn = 2.5, blinkT = 0;
+  const ARM = 0.38;   // the model stands in a slight A-pose; the old pose numbers assume arms hanging straight
+  const setExpression = (name) => { tgt = faceTarget(FACE[name] || FACE.neutral); };
+
+  const av = {
+    group: root, cfg, phase: 0, expr: 'neutral', setExpression, j: J, rig: true,
+    sync(t, dt, emote) {
+      const k = 1 - Math.exp(-12 * Math.max(dt, 0.001));
+      setOff(N.Hips, 0, J.body.position.y - HIP, 0);
+      setRot(N.Hips, J.body.rotation.x, J.body.rotation.y, J.body.rotation.z);
+      setRot(N.Head, J.head.rotation.x, J.head.rotation.y, J.head.rotation.z);
+      setRot(N.UpperArm_L, J.shL.rotation.x, 0, J.shL.rotation.z + ARM); setRot(N.LowerArm_L, J.elL.rotation.x, 0, J.elL.rotation.z);
+      setRot(N.UpperArm_R, J.shR.rotation.x, 0, J.shR.rotation.z - ARM); setRot(N.LowerArm_R, J.elR.rotation.x, 0, J.elR.rotation.z);
+      setRot(N.UpperLeg_L, J.hipL.rotation.x, 0, 0); setRot(N.LowerLeg_L, J.knL.rotation.x, 0, 0); setRot(N.Foot_L, -(J.hipL.rotation.x + J.knL.rotation.x) * 0.45, 0, 0);
+      setRot(N.UpperLeg_R, J.hipR.rotation.x, 0, 0); setRot(N.LowerLeg_R, J.knR.rotation.x, 0, 0); setRot(N.Foot_R, -(J.hipR.rotation.x + J.knR.rotation.x) * 0.45, 0, 0);
+      // face
+      for (const key of FKEYS) cur[key] += (tgt[key] - cur[key]) * k;
+      blinkIn -= dt; if (blinkIn <= 0) { blinkIn = 2.4 + Math.random() * 3.6; blinkT = 0.16; }
+      const blink = blinkT > 0 ? Math.min(1, Math.abs(blinkT - 0.08) / 0.08) : 1; if (blinkT > 0) blinkT -= dt;
+      const lid = cur.lid * blink, laugh = av.expr === 'laugh' ? Math.sin(t * 16) * 0.2 : 0;
+      for (const s of ['L', 'R']) {
+        setRot(N['lid_' + s], -2.443 * (1 - lid), 0, 0);
+        setRot(N['eye_' + s], cur.gy, cur.gx, 0);
+        setOff(N['brow_' + s], 0, cur.bl + (s === 'L' ? cur.bL : cur.bR), 0);
+        setRot(N['brow_' + s], 0, 0, s === 'L' ? -cur.bt : cur.bt);
+      }
+      const w = { Smile: cur.Smile, Open: Math.max(0, cur.Open + laugh), O: cur.O, Sad: cur.Sad };
+      for (const m of mouths) for (const key in w) { const i = mIdx(m, key); if (i !== undefined) m.morphTargetInfluences[i] = w[key]; }
+    },
+    dispose() {
+      root.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && o.parent && (o.parent === headG || o.parent === torsoG)) o.geometry.dispose(); });
+      own.forEach((m) => m.dispose());
+    },
+  };
+  av.sync(0, 0.016, 0);
+  return av;
 }
