@@ -24,7 +24,7 @@ export function registerGlbModel(THREE, mergeGeometries, key, spec, root) {
   const AMBER = new THREE.Color(1.0, 0.55, 0.05);
   const detailParts = Object.keys(parts).filter((n) => !['AmaBlue', 'Glass', 'Headlight', 'Taillight'].includes(n)).map((n) => clean(parts[n], n === 'LED' ? AMBER : parts[n].material.color));
   // one wheel (tyre, rim, hub keep their own colours); the game spins it around its hub
-  const wg = wheelMeshes.FL.map((m) => tint(strip(m.geometry.clone()), m.material.color));
+  const wg = wheelMeshes.FL.filter((m) => m.geometry.attributes.position && m.geometry.attributes.position.count > 0).map((m) => tint(strip(m.geometry.clone()), m.material.color));
   const wheels = ['FL', 'FR', 'RL', 'RR'].map((k) => { const n = wheelNode[k]; return { x: n.position.x, y: n.position.y, z: n.position.z, r: spec.r, w: 0.32, front: n.position.z < 0, side: n.position.x < 0 ? -1 : 1 }; });
   EXTERNAL[key] = {
     key, spec, body: plain('AmaBlue'), glass: plain('Glass'), detail: mergeGeometries(detailParts), head: plain('Headlight'), tail: plain('Taillight'),
