@@ -8,7 +8,7 @@ import fs from 'node:fs';
 const realFile = (id) => { try { return JSON.parse(fs.readFileSync(new URL(`../public/data/real_${id}.json`, import.meta.url), 'utf8')); } catch (e) { return null; } };
 
 const PR = 0.4, parts = [];
-for (const z of ZONES) { const p = z.id === 'oldtown' ? buildPlan(realFile('oldtown') || JSON.parse(fs.readFileSync(new URL('../public/data/oldtown_osm.json', import.meta.url), 'utf8'))) : buildZonePlan(z.id, realFile(z.id)); const [ox, oz] = LAYOUT[z.id]; const exits = edgeExits(p); offsetPlan(p, ox, oz); parts.push({ id: z.id, ox, oz, plan: p, exits }); }
+for (const z of ZONES) { if (!(z.id in LAYOUT)) continue; const p = z.id === 'oldtown' ? buildPlan(realFile('oldtown') || JSON.parse(fs.readFileSync(new URL('../public/data/oldtown_osm.json', import.meta.url), 'utf8'))) : buildZonePlan(z.id, realFile(z.id)); const [ox, oz] = LAYOUT[z.id]; const exits = edgeExits(p); offsetPlan(p, ox, oz); parts.push({ id: z.id, ox, oz, plan: p, exits }); }
 // no two areas overlap, and all links join areas that share an edge
 const ids = Object.keys(LAYOUT);
 for (const a of ids) for (const b of ids) if (a < b) { const [ax, az] = LAYOUT[a], [bx, bz] = LAYOUT[b]; assert.ok(Math.abs(ax - bx) > 2 * HALF_TILE || Math.abs(az - bz) > 2 * HALF_TILE, `${a} overlaps ${b}`); }

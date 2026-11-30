@@ -10,7 +10,7 @@ import { buildCity } from './bbsr_mesh.js';
 import { ZONES, ZONE_BY_ID, zoneId, zoneRoom, buildZonePlan } from './bbsr_zones.js';
 import { buildZoneExtras } from './bbsr_zone_mesh.js';
 import { createTiles } from './bbsr_tiles.js';
-import { LAYOUT, BOUNDS, inBounds, areaAt, distToArea, offsetPlan, buildConnectors, edgeExits, computeLinks } from './bbsr_city.js';
+import { LAYOUT, OLD_TOWN_ONLY, BOUNDS, inBounds, areaAt, distToArea, offsetPlan, buildConnectors, edgeExits, computeLinks } from './bbsr_city.js';
 import { makeCityTextures } from './bbsr_tex.js';
 import { makeTextures } from './textures.js';
 import { createHUD } from './hud.js';
@@ -634,7 +634,7 @@ function openTravel() {
   if (travelOpen || travelling) return;
   travelOpen = true; for (const k in keys) keys[k] = false; document.exitPointerLock?.();
   const cur = CITY ? (areaAt(player.x, player.z) || nearestArea()) : ZONE;
-  const rows = ZONES.map((z) => {
+  const rows = ZONES.filter((z) => z.id in LAYOUT).map((z) => {
     const here = z.id === cur;
     return `<button class="tz ${here ? 'here' : ''}" data-z="${z.id}" ${here ? 'disabled' : ''}><span class="ic">${z.icon}</span><span class="tx"><b>${z.name}</b><span>${z.blurb}</span></span><span class="km">${here ? 'You are here' : (z.km ? '~' + (Math.round(Math.abs(z.km - (ZONE_BY_ID[cur].km || 0)) * 2) / 2) + ' km' : 'Start')}</span></button>`;
   }).join('');
@@ -1068,6 +1068,7 @@ async function loadReal(id) { try { const r = await fetch('/data/real_' + id + '
 // ---- the connected city: build every area at its place in one world ----
 async function buildCityWorld(osm) {
   for (const z of ZONES) {
+    if (!(z.id in LAYOUT)) continue;                      // other areas are switched off (OLD_TOWN_ONLY in bbsr_city.js)
     statusEl.textContent = 'Building ' + z.name + '...'; await nextFrame();
     const p = z.id === 'oldtown' ? buildPlan(osm) : buildZonePlan(z.id, await loadReal(z.id));
     p.hoardings = [];                                    // the "edge of the map" signs are not needed any more
@@ -1085,8 +1086,8 @@ async function buildCityWorld(osm) {
   const g = new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (W / 8), uv.getY(i) * (D / 8));
   const gnd = new THREE.Mesh(g, M0.ground); gnd.position.set((BOUNDS.x0 + BOUNDS.x1) / 2, -0.02, (BOUNDS.z0 + BOUNDS.z1) / 2); gnd.receiveShadow = true; scene.add(gnd);
-  cityTiles = createTiles({ THREE, mergeGeometries, flyovers: () => plan.flyovers, M: M0, scene, addBoxCollider, shadows: !LITE, lite: LITE, skipWater: (pts) => { let cx = 0, cz = 0; for (const q of pts) { cx += q[0]; cz += q[1]; } return lakeValue(cx / pts.length, cz / pts.length) < 1; } }); await cityTiles.init();   // every other street and building of the city streams in around you
-  const conn = { group: new THREE.Group(), links: cityTiles.mapRoads, roads: [], chunks: [] };
+  if (!OLD_TOWN_ONLY) cityTiles = createTiles({ THREE, mergeGeometries, flyovers: () => plan.flyovers, M: M0, scene, addBoxCollider, shadows: !LITE, lite: LITE, skipWater: (pts) => { let cx = 0, cz = 0; for (const q of pts) { cx += q[0]; cz += q[1]; } return lakeValue(cx / pts.length, cz / pts.length) < 1; } }); if (cityTiles) await cityTiles.init();   // every other street and building of the city streams in around you
+  const conn = { group: new THREE.Group(), links: cityTiles ? cityTiles.mapRoads : [], roads: [], chunks: [] };
   parts.forEach((pt) => offsetPlan(pt.plan, pt.ox, pt.oz));      // gameplay data moves into world coordinates (meshes already sit in place)
   const cat = (k) => parts.flatMap((pt) => pt.plan[k] || []), old = parts[0].plan;
   const hz = parts.filter((pt) => pt.plan.height);

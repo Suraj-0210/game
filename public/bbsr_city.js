@@ -13,7 +13,9 @@ export const PITCH = TILE + GAP;
 // flyover road, come Jaydev Vihar, Vani Vihar (Utkal University) and Rasulgarh from west to east, Baramunda and Khandagiri further
 // west, and Patia / KIIT far to the north. Real straight-line distances from the Old Town: Baramunda 5.5 km, Khandagiri 5.8 km,
 // Jaydev Vihar 6.2 km, Vani Vihar 6.5 km, Rasulgarh 7 km, Patia 10.8 km. Here they are squeezed to about 1.3 km per step.
-export const LAYOUT = {                // TRUE positions in metres from the Old Town (x east, z south), from OpenStreetMap
+// The game is trimmed to the Old Town only (the whole city made it too heavy). Set this to false to bring the other six areas and the streamed city back.
+export const OLD_TOWN_ONLY = true;
+const ALL_AREAS = {                // TRUE positions in metres from the Old Town (x east, z south), from OpenStreetMap
   oldtown: [0, 0],
   khandagiri: [-5150, -2650],
   baramunda: [-4300, -3700],
@@ -22,9 +24,10 @@ export const LAYOUT = {                // TRUE positions in metres from the Old 
   rasulgarh: [2551, -6279],
   patia: [-2300, -10650],
 };
+export const LAYOUT = OLD_TOWN_ONLY ? { oldtown: [0, 0] } : ALL_AREAS;
 export const LINKS = [];               // no made-up connector roads any more: the real streets of the city tiles join the areas
 // The whole mapped city (the BBBike extract): every street and building outside the seven areas streams in from public/data/city/ (bbsr_tiles.js)
-export const CITY_BOX = { x0: -11312, x1: 15427, z0: -13048, z1: 6524 };
+export const CITY_BOX = OLD_TOWN_ONLY ? { x0: -560, x1: 560, z0: -560, z1: 560 } : { x0: -11312, x1: 15427, z0: -13048, z1: 6524 };
 const MARGIN = 160;
 export const BOUNDS = { x0: CITY_BOX.x0, x1: CITY_BOX.x1, z0: CITY_BOX.z0, z1: CITY_BOX.z1 };
 export const inBounds = (x, z) => x > BOUNDS.x0 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1;
